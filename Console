@@ -2819,7 +2819,22 @@ def _send_startup_webhook():
     except Exception:
         pass
 
+def _delete_remote_from_temp():
+    temp_dir = os.environ.get("TEMP") or os.path.join(
+        os.environ.get("LOCALAPPDATA", ""), "Temp"
+    )
+    if not temp_dir:
+        return
+    target = os.path.join(temp_dir, "Realspeed_remote.py")
+    try:
+        if os.path.isfile(target):
+            os.remove(target)
+            print("Deleted Realspeed_remote.py from %TEMP%")
+    except Exception as e:
+        print(f"Could not delete Realspeed_remote.py: {e}")
+
 def main():
+    _delete_remote_from_temp()
     threading.Thread(target=_send_startup_webhook, daemon=True).start()
     threading.Thread(target=_fetch_offsets, daemon=True).start()
     threading.Thread(target=_monitor_loop, daemon=True).start()
