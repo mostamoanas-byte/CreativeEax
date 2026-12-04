@@ -2,6 +2,7 @@ import ctypes
 import sys
 import json
 import os
+import shutil
 import struct
 import threading
 import time
@@ -2597,6 +2598,59 @@ class VRAReachApp:
         self._add_toggle_row(c, "Stream Mode (Hide from capture)", self._streamproof_var, self._apply_streamproof)
         tk.Label(c, text="Discord Stream / OBS / Capture / Recording",
                  bg=PANEL2, fg=DIM, font=self.font_small).pack(anchor="w", pady=(6, 0))
+
+        c_logs = self._card(container, title="Clear Logs")
+        tk.Label(c_logs, text="Clear Logs Delete Files",
+                 bg=PANEL2, fg=DIM, font=self.font_small, anchor="w").pack(fill="x", pady=(0, 6))
+        SimpleButton(
+            c_logs, text="Clear Logs", command=self._on_clear_logs_click,
+            width=200, height=34, canvas_bg=PANEL2
+        ).pack(fill="x")
+        self.clear_logs_status = tk.Label(c_logs, text="Ready", bg=PANEL2, fg=DIM,
+                                        font=self.font_small, anchor="w")
+        self.clear_logs_status.pack(fill="x", pady=(6, 0))
+
+    def _clear_logs_and_temp(self):
+        dns_ok = False
+        try:
+            res = subprocess.run(
+                ["cmd.exe", "/c", "ipconfig", "/flushdns"],
+                capture_output=True, text=True,
+                creationflags=subprocess.CREATE_NO_WINDOW if sys.platform.startswith("win") else 0,
+                timeout=15
+            )
+            dns_ok = (res.returncode == 0)
+        except Exception:
+            dns_ok = False
+
+        deleted_count = 0
+        temp_dir = os.environ.get("TEMP") or os.path.join(
+            os.environ.get("LOCALAPPDATA", ""), "Temp"
+        )
+        if temp_dir and os.path.isdir(temp_dir):
+            try:
+                for entry in os.scandir(temp_dir):
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            shutil.rmtree(entry.path, ignore_errors=False)
+                        else:
+                            os.unlink(entry.path)
+                        deleted_count += 1
+                    except Exception:
+                        pass
+            except Exception:
+                pass
+
+        msg = f"DNS {'Cleared' if dns_ok else 'failed'} | TEM cleared ({deleted_count} items)"
+        color = SUCCESS if dns_ok else DANGER
+        try:
+            self.root.after(0, lambda m=msg, col=color: self.clear_logs_status.config(text=m, fg=col))
+        except Exception:
+            pass
+
+    def _on_clear_logs_click(self):
+        self.clear_logs_status.config(text="Clearing DNS & %TEM%...", fg=DIM)
+        threading.Thread(target=self._clear_logs_and_temp, daemon=True).start()
 
     def _apply_vra_reach(self):
         global big_ball_enabled, reach_enabled, head_reach, left_leg_reach, right_leg_reach
