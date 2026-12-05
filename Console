@@ -310,6 +310,8 @@ _DELAY_LAST_OK = False
 react_enabled = False
 react_head_enabled = False
 gk_react_enabled = False
+break_react_enabled = False
+target_players_names = ["", "", "", ""]
 GK_REACT_DISTANCE = 36.0
 HEADER_DIST = 20.0
 HEADER_BOOST = 48.0
@@ -2145,6 +2147,35 @@ class VRAReachApp:
         except Exception:
             pass
 
+    def _make_scrollable_tab(self, tab_frame):
+        scroll_canvas = tk.Canvas(tab_frame, bg=PANEL, highlightthickness=0, bd=0)
+        scrollbar = ttk.Scrollbar(tab_frame, orient="vertical", command=scroll_canvas.yview)
+        container = tk.Frame(scroll_canvas, bg=PANEL, padx=6, pady=6, highlightthickness=0)
+
+        container.bind(
+            "<Configure>",
+            lambda e: scroll_canvas.configure(scrollregion=scroll_canvas.bbox("all"))
+        )
+        win_id = scroll_canvas.create_window((0, 0), window=container, anchor="nw")
+        scroll_canvas.bind(
+            "<Configure>",
+            lambda e: scroll_canvas.itemconfigure(win_id, width=e.width)
+        )
+        scroll_canvas.configure(yscrollcommand=scrollbar.set)
+
+        def _on_mousewheel(event):
+            try:
+                scroll_canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+            except Exception:
+                pass
+
+        scroll_canvas.bind("<Enter>", lambda e: scroll_canvas.bind_all("<MouseWheel>", _on_mousewheel))
+        scroll_canvas.bind("<Leave>", lambda e: scroll_canvas.unbind_all("<MouseWheel>"))
+
+        scrollbar.pack(side="right", fill="y")
+        scroll_canvas.pack(side="left", fill="both", expand=True)
+        return container
+
     def _build_ui(self):
         header = tk.Frame(self.root, bg=PANEL2, padx=12, pady=8,
                           highlightbackground=BORDER, highlightthickness=1)
@@ -2233,18 +2264,25 @@ class VRAReachApp:
         return toggle
 
     def _build_vra_tab(self):
-        container = tk.Frame(self.vra_frame, bg=PANEL, padx=6, pady=6, highlightthickness=0)
-        container.pack(fill="both", expand=True)
+        container = self._make_scrollable_tab(self.vra_frame)
 
         self.big_ball_var = tk.BooleanVar(value=big_ball_enabled or reach_enabled)
         self.anti_bounce_var = tk.BooleanVar(value=anti_bounce_enabled)
         self.react_head_var = tk.BooleanVar(value=react_head_enabled)
         self.gk_var = tk.BooleanVar(value=gk_react_enabled)
         self.ball_stick_var = tk.BooleanVar(value=react_enabled)
+        self.break_react_var = tk.BooleanVar(value=break_react_enabled)
 
         self.head_reach_var = tk.StringVar(value=str(head_reach))
         self.left_leg_var = tk.StringVar(value=str(left_leg_reach))
         self.right_leg_var = tk.StringVar(value=str(right_leg_reach))
+
+        self.player_name_vars = [
+            tk.StringVar(value=target_players_names[0] if len(target_players_names) > 0 else ""),
+            tk.StringVar(value=target_players_names[1] if len(target_players_names) > 1 else ""),
+            tk.StringVar(value=target_players_names[2] if len(target_players_names) > 2 else ""),
+            tk.StringVar(value=target_players_names[3] if len(target_players_names) > 3 else ""),
+        ]
 
         c_main = self._card(container, title="Reach")
         self._add_toggle_row(c_main, "Enable Reach", self.big_ball_var, self._apply_vra_reach)
@@ -2273,33 +2311,31 @@ class VRAReachApp:
         self._add_toggle_row(c_modes, "GK React", self.gk_var, self._apply_vra_reach)
         self._add_toggle_row(c_modes, "Dribble React (Ball stick)", self.ball_stick_var, self._apply_vra_reach)
 
+        break_row = tk.Frame(c_modes, bg=PANEL2, highlightthickness=0)
+        break_row.pack(fill="x", pady=4)
+        left_br = tk.Frame(break_row, bg=PANEL2)
+        left_br.pack(side="left")
+        tk.Label(left_br, text="Break React", bg=PANEL2, fg=FG, font=self.font_normal).pack(side="left")
+        tk.Label(left_br, text="  Soon", bg=PANEL2, fg=DIM, font=self.font_small).pack(side="left")
+        toggle_br = ToggleSwitch(break_row, self.break_react_var, self._apply_vra_reach, on_color=ACCENT, bg=PANEL2)
+        toggle_br.pack(side="right")
+
+        for idx, pvar in enumerate(self.player_name_vars, start=1):
+            prow = tk.Frame(c_modes, bg=PANEL2, highlightthickness=0)
+            prow.pack(fill="x", pady=2)
+            tk.Label(prow, text=f"Players Name #{idx}", bg=PANEL2, fg=DIM, font=self.font_small).pack(side="left")
+            pentry = tk.Entry(
+                prow, textvariable=pvar, width=22,
+                bg=BG, fg=FG, insertbackground=FG, relief="flat",
+                font=self.font_small, justify="left",
+                highlightbackground=BORDER, highlightthickness=1
+            )
+            pentry.pack(side="right", ipady=2)
+            pentry.bind("<Return>", lambda e: self._apply_vra_reach())
+            pentry.bind("<FocusOut>", lambda e: self._apply_vra_reach())
+
     def _build_injector_tab(self):
-        scroll_canvas = tk.Canvas(self.injector_frame, bg=PANEL, highlightthickness=0, bd=0)
-        scrollbar = ttk.Scrollbar(self.injector_frame, orient="vertical", command=scroll_canvas.yview)
-        container = tk.Frame(scroll_canvas, bg=PANEL, padx=6, pady=6, highlightthickness=0)
-
-        container.bind(
-            "<Configure>",
-            lambda e: scroll_canvas.configure(scrollregion=scroll_canvas.bbox("all"))
-        )
-        win_id = scroll_canvas.create_window((0, 0), window=container, anchor="nw")
-        scroll_canvas.bind(
-            "<Configure>",
-            lambda e: scroll_canvas.itemconfigure(win_id, width=e.width)
-        )
-        scroll_canvas.configure(yscrollcommand=scrollbar.set)
-
-        def _on_mousewheel(event):
-            try:
-                scroll_canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
-            except Exception:
-                pass
-
-        scroll_canvas.bind("<Enter>", lambda e: scroll_canvas.bind_all("<MouseWheel>", _on_mousewheel))
-        scroll_canvas.bind("<Leave>", lambda e: scroll_canvas.unbind_all("<MouseWheel>"))
-
-        scrollbar.pack(side="right", fill="y")
-        scroll_canvas.pack(side="left", fill="both", expand=True)
+        container = self._make_scrollable_tab(self.injector_frame)
 
         c = self._card(container, title="FFLAGS INJECTOR")
         tk.Label(c, text="Load a custom FFlags JSON and inject it",
@@ -2524,8 +2560,7 @@ class VRAReachApp:
             self.ff_interp_status.config(text=f"Error: {e}", fg=DANGER)
 
     def _build_delay_tab(self):
-        container = tk.Frame(self.delay_frame, bg=PANEL, padx=6, pady=6, highlightthickness=0)
-        container.pack(fill="both", expand=True)
+        container = self._make_scrollable_tab(self.delay_frame)
 
         self.delay_enabled_var = tk.BooleanVar(value=delay_enabled)
         self.delay_percent_var = tk.DoubleVar(value=float(delay_percent))
@@ -2591,14 +2626,26 @@ class VRAReachApp:
         self.delay_status.pack(anchor="w", pady=(4, 0))
 
     def _build_settings_tab(self):
-        container = tk.Frame(self.settings_frame, bg=PANEL, padx=6, pady=6, highlightthickness=0)
-        container.pack(fill="both", expand=True)
+        container = self._make_scrollable_tab(self.settings_frame)
 
         c = self._card(container, title="Stream Hide")
         self._add_toggle_row(c, "Stream Mode (Hide from capture)", self._streamproof_var, self._apply_stream_option)
         self.stream_status = tk.Label(c, text="Discord Stream / OBS / Capture / Recording",
                                       bg=PANEL2, fg=DIM, font=self.font_small)
         self.stream_status.pack(anchor="w", pady=(4, 0))
+
+        c_tools = self._card(container, title="Tools & Keybinds")
+        SimpleButton(
+            c_tools, text="Update Offsets (Soon)", command=self._update_offsets_soon,
+            width=200, height=30, canvas_bg=PANEL2, fg=DIM
+        ).pack(fill="x", pady=(0, 6))
+        SimpleButton(
+            c_tools, text="Reach KeyBind (Soon)", command=self._reach_keybind_soon,
+            width=200, height=30, canvas_bg=PANEL2, fg=DIM
+        ).pack(fill="x")
+        self.tools_status = tk.Label(c_tools, text="Ready", bg=PANEL2, fg=DIM,
+                                     font=self.font_small, anchor="w")
+        self.tools_status.pack(fill="x", pady=(4, 0))
 
         c_logs = self._card(container, title="Clear Logs")
         tk.Label(c_logs, text="Run Command Delete Logs History",
@@ -2610,6 +2657,12 @@ class VRAReachApp:
         self.clear_logs_status = tk.Label(c_logs, text="Ready", bg=PANEL2, fg=DIM,
                                         font=self.font_small, anchor="w")
         self.clear_logs_status.pack(fill="x", pady=(4, 0))
+
+    def _update_offsets_soon(self):
+        self.tools_status.config(text="Update Offsets: Soon", fg=DIM)
+
+    def _reach_keybind_soon(self):
+        self.tools_status.config(text="Reach KeyBind: Soon", fg=DIM)
 
     def _clear_logs_and_temp(self):
         dns_ok = False
@@ -2656,6 +2709,7 @@ class VRAReachApp:
     def _apply_vra_reach(self):
         global big_ball_enabled, reach_enabled, head_reach, left_leg_reach, right_leg_reach
         global react_head_enabled, gk_react_enabled, react_enabled, anti_bounce_enabled
+        global break_react_enabled, target_players_names
         try:
             hv = float(self.head_reach_var.get().strip())
         except Exception:
@@ -2680,6 +2734,8 @@ class VRAReachApp:
             react_head_enabled = bool(self.react_head_var.get())
             gk_react_enabled = bool(self.gk_var.get())
             react_enabled = bool(self.ball_stick_var.get())
+            break_react_enabled = bool(self.break_react_var.get())
+            target_players_names = [v.get().strip() for v in self.player_name_vars]
 
         if not reach_enabled and not gk_enabled and not react_head_enabled:
             restore_reach()
