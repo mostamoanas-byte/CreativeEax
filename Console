@@ -2186,7 +2186,7 @@ class VRAReachApp:
 
         left_hdr = tk.Frame(header, bg=PANEL2)
         left_hdr.pack(side="left")
-        tk.Label(left_hdr, text="Made By RealSpeed", bg=PANEL2, fg=FG,
+        tk.Label(left_hdr, text="Made By RealSpeed V1.1", bg=PANEL2, fg=FG,
                  font=(self.font_family[0], 11, "bold")).pack(anchor="w")
         tk.Label(left_hdr, text="Shortcuts: Toggle Stream: Ctrl+Shift+H | Toggle window: Ctrl + Left Alt + W", bg=PANEL2, fg=DIM,
                  font=self.font_small).pack(anchor="w")
