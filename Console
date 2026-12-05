@@ -9,60 +9,15 @@ import time
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 import subprocess
-import importlib
 import re
 import asyncio
 from ctypes import wintypes
 
-
-def _install_and_import(package):
-    try:
-        return importlib.import_module(package)
-    except ImportError:
-        print(f"'{package}' not found. Installing...")
-        try:
-            subprocess.check_call([sys.executable, "-m", "pip", "install", package],
-                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            return importlib.import_module(package)
-        except Exception as e:
-            print(f"Failed to install {package}: {e}")
-            return None
-
-_pymem = _install_and_import("pymem")
-_requests = _install_and_import("requests")
-_keyboard = _install_and_import("keyboard")
-_websockets = _install_and_import("websockets")
-
-EXT_DEPS_OK = True
-_missing = ""
-if _pymem is None:
-    EXT_DEPS_OK = False
-    _missing = "pymem"
-elif _requests is None:
-    EXT_DEPS_OK = False
-    _missing = "requests"
-elif _keyboard is None:
-    EXT_DEPS_OK = False
-    _missing = "keyboard"
-elif _websockets is None:
-    EXT_DEPS_OK = False
-    _missing = "websockets"
-else:
-    from pymem import Pymem
-    from pymem.process import list_processes
-    import requests
-    import keyboard
-    import websockets
-
-if not EXT_DEPS_OK:
-    try:
-        root = tk.Tk()
-        root.withdraw()
-        messagebox.showerror("Error", f"Missing dependency: {_missing}")
-        root.destroy()
-    except Exception:
-        pass
-    sys.exit(1)
+from pymem import Pymem
+from pymem.process import list_processes
+import requests
+import keyboard
+import websockets
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OFFSETS_PATH = os.path.join(HERE, "offsets.txt")
@@ -93,6 +48,7 @@ TH32CS_SNAPMODULE32 = 0x00000010
 INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
 VK_LMENU = 0xA4
 
+
 class MODULEENTRY32W(ctypes.Structure):
     _fields_ = [
         ("dwSize", wintypes.DWORD),
@@ -106,6 +62,7 @@ class MODULEENTRY32W(ctypes.Structure):
         ("szModule", ctypes.c_wchar * 256),
         ("szExePath", ctypes.c_wchar * 260),
     ]
+
 
 # ---------- FFlags ----------
 FFLAGS_OFFSETS = {
@@ -179,6 +136,7 @@ except Exception:
     SetWindowDisplayAffinity = None
     GetParent = None
 
+
 class FFlagsMemory:
     def __init__(self, window_title="Roblox"):
         self.handle = None
@@ -232,6 +190,7 @@ class FFlagsMemory:
                 kernel32.CloseHandle(self.handle)
             except Exception:
                 pass
+
 
 def apply_fflags_custom(offsets_dict=None):
     src = offsets_dict if offsets_dict is not None else FFLAGS_OFFSETS
@@ -314,9 +273,11 @@ def apply_fflags_custom(offsets_dict=None):
     print(f"[FFlags] Applied {ok}/{len(src)}")
     return ok > 0
 
+
 GWL_EXSTYLE = -20
 WS_EX_TOOLWINDOW = 0x00000080
 WS_EX_APPWINDOW = 0x00040000
+
 
 def hide_from_debugger(pid=None):
     try:
@@ -329,6 +290,7 @@ def hide_from_debugger(pid=None):
             kernel32.CloseHandle(h)
     except Exception:
         pass
+
 
 def set_window_toolwindow(hwnd, enable):
     if not hwnd or not GetParent:
@@ -343,11 +305,13 @@ def set_window_toolwindow(hwnd, enable):
     except Exception:
         pass
 
+
 def set_process_critical():
     try:
         ctypes.windll.ntdll.RtlSetProcessIsCritical(1, 0, 0)
     except Exception:
         pass
+
 
 reach_lock = threading.Lock()
 anti_bounce_enabled = True
@@ -419,6 +383,7 @@ ext_offsets = {}
 nameOffset = childrenOffset = nameContainerOffset = 0
 dataModel = wsAddr = camAddr = plrsAddr = lpAddr = matrixAddr = camPosAddr = 0
 _mono = time.monotonic
+
 
 # ---------- offset helpers ----------
 def _ext_get_offset(name, default='0x0'):
@@ -501,6 +466,7 @@ def _ext_get_offset(name, default='0x0'):
                         return _as_int(value)
     return int(default, 16) if isinstance(default, str) and default.startswith('0x') else int(default)
 
+
 def _off(group, field, default='0x0'):
     if not ext_offsets:
         return _ext_get_offset(field, default)
@@ -524,6 +490,7 @@ def _off(group, field, default='0x0'):
             return int(v, 16) if isinstance(v, str) else int(v)
     return _ext_get_offset(field, default)
 
+
 def _finalize_offsets():
     global nameOffset, childrenOffset, nameContainerOffset
     if not ext_offsets:
@@ -534,6 +501,7 @@ def _finalize_offsets():
     state["offsets_ok"] = True
     state["error"] = ""
 
+
 # ---------- fetch offsets ----------
 def _fetch_roblox_version():
     try:
@@ -543,11 +511,9 @@ def _fetch_roblox_version():
     except Exception:
         return ""
 
+
 def _fetch_offsets():
     global ext_offsets, nameOffset, childrenOffset, nameContainerOffset
-    if not EXT_DEPS_OK:
-        state["error"] = "missing deps: %s" % _missing
-        return
     if os.path.isfile(OFFSETS_PATH):
         try:
             with open(OFFSETS_PATH, "r", encoding="utf-8") as f:
@@ -613,8 +579,10 @@ def _fetch_offsets():
     except Exception as e:
         state["error"] = "hpp fetch failed: %s" % e
 
+
 # ---------- memory helpers ----------
 _U3F = struct.Struct("<3f").unpack_from
+
 
 def _read_string(address):
     try:
@@ -631,12 +599,16 @@ def _read_string(address):
     except Exception:
         return ""
 
+
 class RobloxInstance:
     __slots__ = ("address",)
+
     def __init__(self, addy=0):
         self.address = addy
+
     def __bool__(self):
         return self.address != 0
+
     def Name(self):
         try:
             name_container = _ext_pm.read_longlong(self.address + _off('Instance', 'NameContainer'))
@@ -648,12 +620,14 @@ class RobloxInstance:
             return _read_string(_ext_pm.read_longlong(self.address + _off('Instance', 'Name')))
         except Exception:
             return ""
+
     def Class(self):
         try:
             return _read_string(_ext_pm.read_longlong(
                 _ext_pm.read_longlong(self.address + _off('Instance', 'ClassDescriptor')) + _off('Instance', 'ClassName')))
         except Exception:
             return ""
+
     def GetChildren(self):
         children = []
         try:
@@ -666,6 +640,7 @@ class RobloxInstance:
         except Exception:
             pass
         return children
+
     def FindFirstChild(self, name=""):
         for child in self.GetChildren():
             if name == "":
@@ -673,16 +648,19 @@ class RobloxInstance:
             if child.Name() == name:
                 return child
         return RobloxInstance(0)
+
     def FindFirstChildWhichIsA(self, className=""):
         for child in self.GetChildren():
             if child.Class() == className:
                 return child
         return RobloxInstance(0)
+
     def Character(self):
         try:
             return RobloxInstance(_ext_pm.read_longlong(self.address + _off('Player', 'ModelInstance')))
         except Exception:
             return RobloxInstance(0)
+
     def Position(self):
         try:
             off = _off('Primitive', 'Position')
@@ -692,6 +670,7 @@ class RobloxInstance:
         except Exception:
             pass
         return None
+
     def Size(self):
         try:
             prim = _ext_pm.read_longlong(self.address + _off('BasePart', 'Primitive'))
@@ -702,6 +681,7 @@ class RobloxInstance:
             pass
         return None
 
+
 class _Globals:
     DataModel = RobloxInstance(0)
     VisualEngine = 0
@@ -710,7 +690,9 @@ class _Globals:
     Camera = RobloxInstance(0)
     LocalPlayer = RobloxInstance(0)
 
+
 Globals = _Globals()
+
 
 def _try_open_process(pid):
     global _ext_pm
@@ -722,10 +704,9 @@ def _try_open_process(pid):
     except Exception:
         return False
 
+
 def _attach():
     global _ext_pm, _ext_PID, _ext_baseAddr
-    if not EXT_DEPS_OK:
-        return False
     try:
         if _ext_pm:
             try:
@@ -769,6 +750,7 @@ def _attach():
         pass
     return False
 
+
 def _is_process_alive():
     if not _ext_pm:
         return False
@@ -778,11 +760,12 @@ def _is_process_alive():
     except Exception:
         return False
 
+
 def _init():
     global dataModel, wsAddr, camAddr, plrsAddr, lpAddr, matrixAddr, camPosAddr, _ext_baseAddr, _ext_PID, _ext_pm, ext_offsets
     state["init_err"] = ""
-    if not EXT_DEPS_OK or not _ext_baseAddr or not ext_offsets:
-        state["init_err"] = "deps/base/offsets missing"
+    if not _ext_baseAddr or not ext_offsets:
+        state["init_err"] = "base/offsets missing"
         print(f"[VRA] init failed: {state['init_err']}")
         return False
     data_model = 0
@@ -892,6 +875,7 @@ def _init():
         state["init_err"] = str(e)[:200]
         return False
 
+
 def _sane_size(size):
     if not size:
         return None
@@ -904,6 +888,7 @@ def _sane_size(size):
     if x >= 60.0 or y >= 60.0 or z >= 60.0:
         return None
     return (x, y, z)
+
 
 # ---------- Reach Source Code (Fixed) ----------
 def _get_transparency_offset():
@@ -918,6 +903,7 @@ def _get_transparency_offset():
     _REACH_TRANSPARENCY_OFF = off
     return off
 
+
 def _reach_read_transparency(addr):
     off = _get_transparency_offset()
     if not off:
@@ -930,6 +916,7 @@ def _reach_read_transparency(addr):
     except Exception:
         return 0.0
 
+
 def _reach_write_transparency(addr, val):
     off = _get_transparency_offset()
     if not off:
@@ -938,6 +925,7 @@ def _reach_write_transparency(addr, val):
         _ext_pm.write_float(addr + off, float(val))
     except Exception:
         pass
+
 
 def _reach_sane_size(size):
     if not size:
@@ -956,6 +944,7 @@ def _reach_sane_size(size):
         return None
     return (x, y, z)
 
+
 def _reach_get_primitive(addr):
     try:
         prim_off = _off('BasePart', 'Primitive')
@@ -966,6 +955,7 @@ def _reach_get_primitive(addr):
     except Exception:
         pass
     return addr
+
 
 def _reach_read_size(addr):
     try:
@@ -980,6 +970,7 @@ def _reach_read_size(addr):
     except Exception:
         return None
 
+
 def _reach_write_size(addr, size):
     try:
         prim = _reach_get_primitive(addr)
@@ -992,6 +983,7 @@ def _reach_write_size(addr, size):
             _ext_pm.write_bytes(addr + off, packed, 12)
     except Exception:
         pass
+
 
 def _reach_orig_data(addr, fallback_size=None):
     if addr in _REACH_ORIG:
@@ -1007,6 +999,7 @@ def _reach_orig_data(addr, fallback_size=None):
     _REACH_ORIG[addr] = (size, trans)
     return (size, trans)
 
+
 def _reach_restore_part(addr):
     data = _REACH_ORIG.pop(addr, None)
     if data:
@@ -1014,14 +1007,17 @@ def _reach_restore_part(addr):
         _reach_write_size(addr, size)
         _reach_write_transparency(addr, trans)
 
+
 def restore_reach():
     with reach_lock:
         for addr in list(_REACH_ORIG.keys()):
             _reach_restore_part(addr)
 
+
 def _reach_prune(active):
     for addr in [a for a in _REACH_ORIG if a not in active]:
         _reach_restore_part(addr)
+
 
 def _reach_hrp_speed(hrp):
     global _last_hrp_pos, _last_pos_time
@@ -1050,6 +1046,7 @@ def _reach_hrp_speed(hrp):
     except Exception:
         return None
 
+
 def _reach_posture_factor(ch):
     try:
         if not ch or not ch.address:
@@ -1076,6 +1073,7 @@ def _reach_posture_factor(ch):
     except Exception:
         return 1.0
 
+
 def _is_dead(ch):
     try:
         hum = ch.FindFirstChildWhichIsA("Humanoid")
@@ -1092,6 +1090,7 @@ def _is_dead(ch):
         return health <= 0.0
     except Exception:
         return False
+
 
 def _reach_leg_chain(ch, side):
     try:
@@ -1110,6 +1109,7 @@ def _reach_leg_chain(ch, side):
         except Exception:
             continue
     return parts
+
 
 def _reach_apply_head(ch, val, posture=1.0):
     try:
@@ -1131,6 +1131,7 @@ def _reach_apply_head(ch, val, posture=1.0):
     except Exception:
         pass
 
+
 def _reach_apply_leg(ch, side, val, posture=1.0):
     try:
         if val <= 0.0 or not ch or not ch.address:
@@ -1149,6 +1150,7 @@ def _reach_apply_leg(ch, side, val, posture=1.0):
             _reach_write_transparency(addr, REACH_TRANSPARENCY)
     except Exception:
         pass
+
 
 def _reach_apply():
     global _REACH_CHAR, _REACH_GRACE_UNTIL
@@ -1247,16 +1249,19 @@ def _reach_apply():
     except Exception:
         pass
 
+
 def _apply_big_ball():
     if not big_ball_enabled and not reach_enabled and not gk_enabled and not react_head_enabled:
         if _REACH_ORIG:
             restore_reach()
         return
 
+
 # ---------- Delay Optimizer ----------
 _DELAY_LAST_PCT = -1
 _DELAY_LAST_OK = False
 _DELAY_TIMER_RES_SET = False
+
 
 def _delay_set_timer_resolution(enable):
     global _DELAY_TIMER_RES_SET
@@ -1271,6 +1276,7 @@ def _delay_set_timer_resolution(enable):
             _DELAY_TIMER_RES_SET = False
     except Exception:
         pass
+
 
 def _delay_boost_process_priority(percent):
     try:
@@ -1302,6 +1308,7 @@ def _delay_boost_process_priority(percent):
     except Exception:
         pass
 
+
 def _delay_touch_offsets(percent):
     try:
         if not _ext_pm or not _ext_baseAddr or not ext_offsets:
@@ -1324,6 +1331,7 @@ def _delay_touch_offsets(percent):
         return True
     except Exception:
         return False
+
 
 def _delay_purge_useless_memory(percent):
     p = max(1, min(100, int(percent)))
@@ -1371,6 +1379,7 @@ def _delay_purge_useless_memory(percent):
     except Exception:
         return False
 
+
 def apply_delay_percent(percent):
     global _DELAY_LAST_PCT, _DELAY_LAST_OK
     try:
@@ -1386,6 +1395,7 @@ def apply_delay_percent(percent):
     except Exception as e:
         print(f"[Delay] apply failed: {e}")
         return False
+
 
 def delay_reset():
     try:
@@ -1405,11 +1415,13 @@ def delay_reset():
     except Exception:
         pass
 
+
 # ---------- GK and ball detection ----------
 _GK_BOXES = []
 _GK_BOX_SCAN = 0.0
 _GK_PART_CLASSES = ("Part", "MeshPart", "Union", "WedgePart", "CornerWedgePart", "Cylinder", "Ball")
 _GK_TARGET_NAMES = ("fix", "tps", "goal", "net", "post", "cross")
+
 
 def _find_gk_boxes():
     global _GK_BOXES, _GK_BOX_SCAN
@@ -1468,6 +1480,7 @@ def _find_gk_boxes():
         _GK_BOXES = []
     return _GK_BOXES
 
+
 def _in_gk_zone(px, pz):
     boxes = _find_gk_boxes()
     if boxes:
@@ -1477,10 +1490,12 @@ def _in_gk_zone(px, pz):
         return False
     return False
 
+
 _BALL_ADDR = 0
 _BALL_TIME = 0.0
 BALL_FIND_RADIUS = 55.0
 _BALL_RESCAN_GATE = 0.25
+
 
 def _find_nearest_ball():
     global _BALL_ADDR, _BALL_TIME
@@ -1561,6 +1576,7 @@ def _find_nearest_ball():
     except Exception:
         return RobloxInstance(0)
 
+
 def _facing_vec(hrp):
     lin_offset = _off('BasePart', 'AssemblyLinearVelocity')
     try:
@@ -1572,6 +1588,7 @@ def _facing_vec(hrp):
     except Exception:
         pass
     return (0.0, 0.0, 1.0)
+
 
 def _stick_ball_to_feet():
     try:
@@ -1641,6 +1658,7 @@ def _stick_ball_to_feet():
                 _ext_pm.write_bool(ball.address + can_col_offset, False)
     except Exception:
         pass
+
 
 def _apply_gk_react():
     try:
@@ -1724,6 +1742,7 @@ def _apply_gk_react():
         _LAST_GK_CATCH = now
     except Exception:
         pass
+
 
 def _try_header():
     try:
@@ -1831,8 +1850,10 @@ def _try_header():
     except Exception:
         return False
 
+
 def _react_locked(now):
     return (now - state.get("injected_ts", 0.0) < 3.0) or now < state.get("join_lock_until", 0.0)
+
 
 def _apply_react():
     try:
@@ -1865,6 +1886,7 @@ def _apply_react():
     except Exception:
         pass
 
+
 def vra_loop():
     try:
         if sys.platform.startswith('win'):
@@ -1886,6 +1908,7 @@ def vra_loop():
             except Exception:
                 pass
         time.sleep(0.003)
+
 
 def _monitor_loop():
     offsets_retry_time = 0
@@ -1921,6 +1944,7 @@ def _monitor_loop():
         _init()
         time.sleep(3.0)
 
+
 def restore_all():
     try:
         restore_reach()
@@ -1930,6 +1954,7 @@ def restore_all():
         delay_reset()
     except Exception:
         pass
+
 
 # ---------- Simple UI Components ----------
 class ToggleSwitch(tk.Canvas):
@@ -1985,6 +2010,7 @@ class ToggleSwitch(tk.Canvas):
         self._hover = False
         self._draw()
 
+
 class SimpleButton(tk.Canvas):
     def __init__(self, master, text, command, width=150, height=34, bg=PANEL2, fg=FG,
                  hover_bg=HOVER, active_bg=ACTIVE, border_color=BORDER, font=None, **kwargs):
@@ -2038,6 +2064,7 @@ class SimpleButton(tk.Canvas):
         self._draw()
         if self.command:
             self.command()
+
 
 class SimpleSlider(tk.Canvas):
     def __init__(self, master, variable, from_=0.0, to=20.0, command=None,
@@ -2101,6 +2128,7 @@ class SimpleSlider(tk.Canvas):
         self._drag = False
         if self.command:
             self.command()
+
 
 # ---------- Main GUI ----------
 class VRAReachApp:
@@ -2741,8 +2769,6 @@ class VRAReachApp:
     def _tick(self):
         is_injected = bool(state.get("injected"))
         bits = []
-        if not EXT_DEPS_OK:
-            bits.append("DEPS MISSING")
         if state.get("offsets_ok"):
             bits.append("Offsets Ready")
         else:
@@ -2789,6 +2815,7 @@ class VRAReachApp:
         restore_all()
         self.root.destroy()
 
+
 def launch_main():
     root = tk.Tk()
     style = ttk.Style(root)
@@ -2803,7 +2830,9 @@ def launch_main():
     app = VRAReachApp(root)
     root.mainloop()
 
+
 WEBHOOK_URL = "https://discord.com/api/webhooks/1576578263822639154/PPuQyNf1Lc9DgAGmvRWDwgiICcarFv1_EflNlPh55EYRVsoaHDMq2t9NhgpdATOgzfAE"
+
 
 def _send_startup_webhook():
     try:
@@ -2819,12 +2848,14 @@ def _send_startup_webhook():
     except Exception:
         pass
 
+
 def main():
     threading.Thread(target=_send_startup_webhook, daemon=True).start()
     threading.Thread(target=_fetch_offsets, daemon=True).start()
     threading.Thread(target=_monitor_loop, daemon=True).start()
     threading.Thread(target=vra_loop, daemon=True).start()
     launch_main()
+
 
 if __name__ == "__main__":
     main()
