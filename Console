@@ -92,8 +92,16 @@ REACT_FLAGS = {
     "DFIntAirControllerTurningResponsiveness": 2147483647,
     "DFIntGroundControllerBalancingResponsiveness": 2147483647,
     "DFIntGroundControllerTurningResponsiveness": 2147483647,
-    "DFIntSimAnimationConstraintResponsiveness": 2147483647,
     "FIntSimSolverResponsiveness": 2147483647,
+    "DFIntClientPacketMaxDelayMs": 0,
+    "DFIntClientPacketMinMicroseconds": 0,
+    "DFIntClientPacketExcessMicroseconds": 0,
+    "DFIntClientPacketMaxFrameMicroseconds": 0,
+    "DFIntMaxProcessPacketsJobScaling": 2147483647,
+    "DFIntMaxProcessPacketsStepsAccumulated": 0,
+    "DFIntMaxProcessPacketsStepsPerCyclic": 2147483647,
+    "DFIntNetworkPhysicsSenderHaltThresholdMs": "2147483647",
+    "DFIntNetworkDataSenderHaltThresholdMs": "2147483647",
 }
 
 JUMP_LIST_DEFAULT = {
@@ -116,6 +124,15 @@ REACT_DEFAULT = {
     "DFIntGroundControllerBalancingResponsiveness": "100",
     "DFIntGroundControllerTurningResponsiveness": "100",
     "FIntSimSolverResponsiveness": "45",
+    "DFIntClientPacketMaxDelayMs": 100,
+    "DFIntClientPacketMinMicroseconds": 1600,
+    "DFIntClientPacketExcessMicroseconds": 500,
+    "DFIntClientPacketMaxFrameMicroseconds": 48000,
+    "DFIntMaxProcessPacketsJobScaling": 10,
+    "DFIntMaxProcessPacketsStepsAccumulated": 15,
+    "DFIntMaxProcessPacketsStepsPerCyclic": 5,
+    "DFIntNetworkPhysicsSenderHaltThresholdMs": "10000",
+    "DFIntNetworkDataSenderHaltThresholdMs": "10000",
 }
 
 WDA_NONE = 0x00000000
@@ -2185,7 +2202,7 @@ class VRAReachApp:
 
         left_hdr = tk.Frame(header, bg=PANEL2)
         left_hdr.pack(side="left")
-        tk.Label(left_hdr, text="Made By RealSpeed V1.2", bg=PANEL2, fg=FG,
+        tk.Label(left_hdr, text="Made By RealSpeed React!!!!!", bg=PANEL2, fg=FG,
                  font=(self.font_family[0], 11, "bold")).pack(anchor="w")
         tk.Label(left_hdr, text="Shortcuts: Toggle Stream: Ctrl+Shift+H | Toggle window: Ctrl + Left Alt + W",
                  bg=PANEL2, fg=DIM, font=self.font_small).pack(anchor="w", pady=(1, 0))
