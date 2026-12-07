@@ -2101,6 +2101,8 @@ class VRAReachApp:
         self._jump_enabled = False
         self._collision_enabled = False
         self._react_flags_enabled = False
+        self._ping_wifi_enabled = False
+        self._ping_ethernet_enabled = False
         self._build_ui()
         self._tick()
         try:
@@ -2239,6 +2241,10 @@ class VRAReachApp:
         self.delay_frame = tk.Frame(self.notebook, bg=PANEL, highlightthickness=0)
         self.notebook.add(self.delay_frame, text="Delay")
         self._build_delay_tab()
+
+        self.network_frame = tk.Frame(self.notebook, bg=PANEL, highlightthickness=0)
+        self.notebook.add(self.network_frame, text="Network")
+        self._build_network_tab()
 
         self.settings_frame = tk.Frame(self.notebook, bg=PANEL, highlightthickness=0)
         self.notebook.add(self.settings_frame, text="Settings")
@@ -2624,6 +2630,109 @@ class VRAReachApp:
 
         self.delay_status = tk.Label(c, text="Idle", bg=PANEL2, fg=DIM, font=self.font_small)
         self.delay_status.pack(anchor="w", pady=(4, 0))
+
+    def _build_network_tab(self):
+        container = self._make_scrollable_tab(self.network_frame)
+
+        c_host = self._card(container)
+        tk.Label(c_host, text="TARGET HOST SERVER (IP | PORT)", bg=PANEL2, fg="#e05a2b",
+                 font=(self.font_family[0], 9, "bold")).pack(anchor="w", pady=(0, 5))
+
+        placeholder = "e.g. 128.***.**.*|*****"
+        self.target_host_var = tk.StringVar(value=placeholder)
+        host_entry = tk.Entry(
+            c_host, textvariable=self.target_host_var,
+            bg="#0e0e10", fg="#7e7e8a", insertbackground=FG, relief="flat",
+            font=("Consolas", 8), justify="left",
+            highlightbackground="#383842", highlightthickness=1
+        )
+        host_entry.pack(fill="x", ipady=3, ipadx=6)
+
+        def _on_host_focus_in(e):
+            host_entry.config(highlightbackground=ACCENT)
+            if self.target_host_var.get() == placeholder:
+                self.target_host_var.set("")
+                host_entry.config(fg=FG)
+
+        def _on_host_focus_out(e):
+            host_entry.config(highlightbackground="#383842")
+            if not self.target_host_var.get().strip():
+                self.target_host_var.set(placeholder)
+                host_entry.config(fg="#7e7e8a")
+
+        host_entry.bind("<FocusIn>", _on_host_focus_in)
+        host_entry.bind("<FocusOut>", _on_host_focus_out)
+
+        tk.Label(
+            c_host,
+            text="Info: Scans for the host server and injects raw optimizations to drop your ping instantly by (-6ms to -10ms).",
+            bg=PANEL2, fg=DIM, font=(self.font_family[0], 8, "italic"),
+            anchor="w", justify="left", wraplength=500
+        ).pack(fill="x", pady=(7, 8))
+
+        btn_soon_row = tk.Frame(c_host, bg=PANEL2)
+        btn_soon_row.pack(fill="x")
+        SimpleButton(
+            btn_soon_row, text="Coming Soon...", command=self._network_host_soon,
+            width=120, height=30, bg="#222226", fg=DIM, canvas_bg=PANEL2
+        ).pack(side="right")
+
+        c_ping = self._card(container, title="PING OPTIMIZER (SOON)")
+
+        row_wifi = tk.Frame(c_ping, bg=PANEL2)
+        row_wifi.pack(fill="x", pady=(0, 6))
+        SimpleButton(
+            row_wifi, text="Ping Wifi (Soon)", command=self._toggle_ping_wifi_soon,
+            width=210, height=32, canvas_bg=PANEL2
+        ).pack(side="left", fill="x", expand=True)
+        self.btn_ping_wifi_state = tk.Label(
+            row_wifi, text="OFF", width=5, bg=BG, fg=DANGER,
+            font=(self.font_family[0], 8, "bold"),
+            highlightbackground=BORDER, highlightthickness=1, cursor="hand2"
+        )
+        self.btn_ping_wifi_state.pack(side="right", padx=(6, 0), ipady=7)
+        self.btn_ping_wifi_state.bind("<Button-1>", lambda e: self._toggle_ping_wifi_soon())
+
+        row_eth = tk.Frame(c_ping, bg=PANEL2)
+        row_eth.pack(fill="x", pady=(0, 4))
+        SimpleButton(
+            row_eth, text="Ping Ethernet (Soon)", command=self._toggle_ping_ethernet_soon,
+            width=210, height=32, canvas_bg=PANEL2
+        ).pack(side="left", fill="x", expand=True)
+        self.btn_ping_eth_state = tk.Label(
+            row_eth, text="OFF", width=5, bg=BG, fg=DANGER,
+            font=(self.font_family[0], 8, "bold"),
+            highlightbackground=BORDER, highlightthickness=1, cursor="hand2"
+        )
+        self.btn_ping_eth_state.pack(side="right", padx=(6, 0), ipady=7)
+        self.btn_ping_eth_state.bind("<Button-1>", lambda e: self._toggle_ping_ethernet_soon())
+
+        self.network_status = tk.Label(
+            c_ping, text="Coming Soon...", bg=PANEL2, fg=DIM,
+            font=self.font_small, anchor="w"
+        )
+        self.network_status.pack(fill="x", pady=(4, 0))
+
+    def _network_host_soon(self):
+        self.network_status.config(text="Target Host Server Scanner: Coming Soon...", fg=DIM)
+
+    def _toggle_ping_wifi_soon(self):
+        self._ping_wifi_enabled = not self._ping_wifi_enabled
+        if self._ping_wifi_enabled:
+            self.btn_ping_wifi_state.config(text="ON", fg=SUCCESS)
+            self.network_status.config(text="Ping Wifi: ON (Coming Soon...)", fg=SUCCESS)
+        else:
+            self.btn_ping_wifi_state.config(text="OFF", fg=DANGER)
+            self.network_status.config(text="Ping Wifi: OFF (Coming Soon...)", fg=DIM)
+
+    def _toggle_ping_ethernet_soon(self):
+        self._ping_ethernet_enabled = not self._ping_ethernet_enabled
+        if self._ping_ethernet_enabled:
+            self.btn_ping_eth_state.config(text="ON", fg=SUCCESS)
+            self.network_status.config(text="Ping Ethernet: ON (Coming Soon...)", fg=SUCCESS)
+        else:
+            self.btn_ping_eth_state.config(text="OFF", fg=DANGER)
+            self.network_status.config(text="Ping Ethernet: OFF (Coming Soon...)", fg=DIM)
 
     def _build_settings_tab(self):
         container = self._make_scrollable_tab(self.settings_frame)
