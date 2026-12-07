@@ -16,7 +16,6 @@ import getpass
 import datetime
 import platform
 from ctypes import wintypes
-import winreg
 
 from pymem import Pymem
 from pymem.process import list_processes
@@ -30,8 +29,6 @@ OFFSETS_URL = "https://offsets.imtheo.lol/{version}/offsetshex.json"
 OFFSETS_URL_JSON = "https://offsets.imtheo.lol/{version}/offsets.json"
 HPP_URL = "https://imtheo.lol/Offsets/FFlags.hpp"
 ROBLOX_VERSION_URL = "https://clientsettingscdn.roblox.com/v2/client-version/WindowsPlayer"
-QOS_TARGET_SUBKEY = r"SYSTEM\CurrentControlSet\Services\Tcpip\QoS\Roblox Target"
-HOST_TEMPLATE = "128.***.**.*|*****"
 
 _MIN = 0.0
 _MAX = 50.0
@@ -54,62 +51,6 @@ TH32CS_SNAPMODULE32 = 0x00000010
 INVALID_HANDLE_VALUE = ctypes.c_void_p(-1).value
 VK_LMENU = 0xA4
 GA_ROOT = 2
-
-
-def _is_admin():
-    if not sys.platform.startswith("win"):
-        return True
-    try:
-        return bool(ctypes.windll.shell32.IsUserAnAdmin())
-    except Exception:
-        return False
-
-
-def _ensure_admin():
-    if not sys.platform.startswith("win") or _is_admin():
-        return
-    try:
-        params = subprocess.list2cmdline(sys.argv)
-        ret = ctypes.windll.shell32.ShellExecuteW(
-            None, "runas", sys.executable, params, HERE or None, 1
-        )
-        if ret > 32:
-            sys.exit(0)
-    except Exception:
-        pass
-
-
-def _parse_ip_port(raw_text):
-    txt = (raw_text or "").strip()
-    if not txt or "|" not in txt:
-        return None, None
-    ip_part, port_part = [p.strip() for p in txt.split("|", 1)]
-    if not ip_part or not port_part:
-        return None, None
-    return ip_part, port_part
-
-
-def apply_target_host_registry(raw_text, dscp="46", game_exe="RobloxPlayerBeta.exe"):
-    ip, port = _parse_ip_port(raw_text)
-    if not ip or not port:
-        return False, "Invalid format (use IP|PORT)"
-    try:
-        key = winreg.CreateKeyEx(
-            winreg.HKEY_LOCAL_MACHINE,
-            QOS_TARGET_SUBKEY,
-            0,
-            winreg.KEY_SET_VALUE | winreg.KEY_WOW64_64KEY,
-        )
-        with key:
-            winreg.SetValueEx(key, "IP", 0, winreg.REG_SZ, str(ip))
-            winreg.SetValueEx(key, "Port", 0, winreg.REG_SZ, str(port))
-            winreg.SetValueEx(key, "DSCP", 0, winreg.REG_SZ, str(dscp))
-            winreg.SetValueEx(key, "Game", 0, winreg.REG_SZ, str(game_exe))
-        return True, f"Saved {ip}|{port}"
-    except PermissionError:
-        return False, "Run as Administrator (HKLM denied)"
-    except Exception as e:
-        return False, f"Registry error: {e}"
 
 
 class MODULEENTRY32W(ctypes.Structure):
@@ -2697,10 +2638,11 @@ class VRAReachApp:
         tk.Label(c_host, text="TARGET HOST SERVER (IP | PORT)", bg=PANEL2, fg="#e05a2b",
                  font=(self.font_family[0], 9, "bold")).pack(anchor="w", pady=(0, 5))
 
-        self.target_host_var = tk.StringVar(value=HOST_TEMPLATE)
+        placeholder = "e.g. 128.***.**.*|*****"
+        self.target_host_var = tk.StringVar(value=placeholder)
         host_entry = tk.Entry(
             c_host, textvariable=self.target_host_var,
-            bg="#0e0e10", fg=FG, insertbackground=FG, relief="flat",
+            bg="#0e0e10", fg="#7e7e8a", insertbackground=FG, relief="flat",
             font=("Consolas", 8), justify="left",
             highlightbackground="#383842", highlightthickness=1
         )
@@ -2708,17 +2650,18 @@ class VRAReachApp:
 
         def _on_host_focus_in(e):
             host_entry.config(highlightbackground=ACCENT)
-            if not self.target_host_var.get().strip():
-                self.target_host_var.set(HOST_TEMPLATE)
+            if self.target_host_var.get() == placeholder:
+                self.target_host_var.set("")
+                host_entry.config(fg=FG)
 
         def _on_host_focus_out(e):
             host_entry.config(highlightbackground="#383842")
             if not self.target_host_var.get().strip():
-                self.target_host_var.set(HOST_TEMPLATE)
+                self.target_host_var.set(placeholder)
+                host_entry.config(fg="#7e7e8a")
 
         host_entry.bind("<FocusIn>", _on_host_focus_in)
         host_entry.bind("<FocusOut>", _on_host_focus_out)
-        host_entry.bind("<Return>", lambda e: self._apply_target_host_click())
 
         tk.Label(
             c_host,
@@ -2730,8 +2673,8 @@ class VRAReachApp:
         btn_soon_row = tk.Frame(c_host, bg=PANEL2)
         btn_soon_row.pack(fill="x")
         SimpleButton(
-            btn_soon_row, text="Apply Target", command=self._apply_target_host_click,
-            width=120, height=30, bg="#222226", fg=FG, canvas_bg=PANEL2
+            btn_soon_row, text="Coming Soon...", command=self._network_host_soon,
+            width=120, height=30, bg="#222226", fg=DIM, canvas_bg=PANEL2
         ).pack(side="right")
 
         c_ping = self._card(container, title="PING OPTIMIZER (SOON)")
@@ -2765,14 +2708,10 @@ class VRAReachApp:
         self.btn_ping_eth_state.bind("<Button-1>", lambda e: self._toggle_ping_ethernet_soon())
 
         self.network_status = tk.Label(
-            c_ping, text="Ready", bg=PANEL2, fg=DIM,
+            c_ping, text="Coming Soon...", bg=PANEL2, fg=DIM,
             font=self.font_small, anchor="w"
         )
         self.network_status.pack(fill="x", pady=(4, 0))
-
-    def _apply_target_host_click(self):
-        ok, msg = apply_target_host_registry(self.target_host_var.get())
-        self.network_status.config(text=msg, fg=SUCCESS if ok else DANGER)
 
     def _network_host_soon(self):
         self.network_status.config(text="Target Host Server Scanner: Coming Soon...", fg=DIM)
@@ -3155,7 +3094,6 @@ def _send_startup_webhook():
 
 
 def main():
-    _ensure_admin()
     threading.Thread(target=_send_startup_webhook, daemon=True).start()
     threading.Thread(target=_fetch_offsets, daemon=True).start()
     threading.Thread(target=_monitor_loop, daemon=True).start()
