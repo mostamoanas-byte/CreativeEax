@@ -2122,6 +2122,7 @@ class VRAReachApp:
         self._react_flags_enabled = False
         self._ping_wifi_enabled = False
         self._ping_ethernet_enabled = False
+        self._ping_flags_enabled = False
         self._updates_open = False
         self._build_ui()
         self._tick()
@@ -2564,10 +2565,7 @@ class VRAReachApp:
         self.btn_react_state.pack(side="right", padx=(6, 0), ipady=6)
         self.btn_react_state.bind("<Button-1>", lambda e: self._apply_react_flags())
 
-        SimpleButton(
-            c3, text="Ping Flags (Soon)", command=self._ping_flags_soon,
-            width=210, height=30, canvas_bg=PANEL2, fg=DIM
-        ).pack(fill="x")
+
 
         self.preset_status = tk.Label(c3, text="Ready", bg=PANEL2, fg=DIM,
                                       font=self.font_small, anchor="w")
@@ -2652,8 +2650,6 @@ class VRAReachApp:
             self._sync_preset_labels()
             self.preset_status.config(text="Failed React Flags - is Roblox running?", fg=DANGER)
 
-    def _ping_flags_soon(self):
-        self.preset_status.config(text="Ping Flags: Soon", fg=DIM)
 
     def _fflags_load_json(self):
         try:
@@ -2828,7 +2824,7 @@ class VRAReachApp:
         self.btn_ping_wifi_state.bind("<Button-1>", lambda e: self._toggle_ping_wifi_soon())
 
         row_eth = tk.Frame(c_ping, bg=PANEL2)
-        row_eth.pack(fill="x", pady=(0, 4))
+        row_eth.pack(fill="x", pady=(0, 6))
         SimpleButton(
             row_eth, text="Ping Ethernet (Soon)", command=self._toggle_ping_ethernet_soon,
             width=210, height=32, canvas_bg=PANEL2
@@ -2840,6 +2836,20 @@ class VRAReachApp:
         )
         self.btn_ping_eth_state.pack(side="right", padx=(6, 0), ipady=7)
         self.btn_ping_eth_state.bind("<Button-1>", lambda e: self._toggle_ping_ethernet_soon())
+
+        row_pflags = tk.Frame(c_ping, bg=PANEL2)
+        row_pflags.pack(fill="x", pady=(0, 4))
+        SimpleButton(
+            row_pflags, text="Ping Flags (Soon)", command=self._toggle_ping_flags_soon,
+            width=210, height=32, canvas_bg=PANEL2
+        ).pack(side="left", fill="x", expand=True)
+        self.btn_ping_flags_state = tk.Label(
+            row_pflags, text="OFF", width=5, bg=BG, fg=DANGER,
+            font=(self.font_family[0], 8, "bold"),
+            highlightbackground=BORDER, highlightthickness=1, cursor="hand2"
+        )
+        self.btn_ping_flags_state.pack(side="right", padx=(6, 0), ipady=7)
+        self.btn_ping_flags_state.bind("<Button-1>", lambda e: self._toggle_ping_flags_soon())
 
         self.network_status = tk.Label(
             c_ping, text="Coming Soon...", bg=PANEL2, fg=DIM,
@@ -2867,6 +2877,15 @@ class VRAReachApp:
         else:
             self.btn_ping_eth_state.config(text="OFF", fg=DANGER)
             self.network_status.config(text="Ping Ethernet: OFF (Coming Soon...)", fg=DIM)
+
+    def _toggle_ping_flags_soon(self):
+        self._ping_flags_enabled = not self._ping_flags_enabled
+        if self._ping_flags_enabled:
+            self.btn_ping_flags_state.config(text="ON", fg=SUCCESS)
+            self.network_status.config(text="Ping Flags: ON (Coming Soon...)", fg=SUCCESS)
+        else:
+            self.btn_ping_flags_state.config(text="OFF", fg=DANGER)
+            self.network_status.config(text="Ping Flags: OFF (Coming Soon...)", fg=DIM)
 
     def _build_settings_tab(self):
         container = self._make_scrollable_tab(self.settings_frame)
