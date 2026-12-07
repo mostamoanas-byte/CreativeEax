@@ -105,6 +105,25 @@ REACT_FLAGS = {
     "DFIntNetworkDataSenderHaltThresholdMs": "2147483647",
 }
 
+PING_FLAGS = {
+    "FIntRakNetResendBufferArrayLength": 128,
+    "DFIntServerTickRate": 60,
+    "DFIntConnectionMTUSize": 1472,
+    "DFIntRakNetResendRttMultiple": 1,
+    "DFIntRaknetBandwidthPingSendEveryXSeconds": 1,
+    "DFIntLargePacketQueueSizeCutoffMB": 1000,
+    "DFIntMaxProcessPacketsJobScaling": 10000,
+    "DFIntMaxProcessPacketsStepsAccumulated": 0,
+    "DFIntMaxProcessPacketsStepsPerCyclic": 5000,
+    "DFIntMegaReplicatorNetworkQualityProcessorUnit": 10,
+    "DFIntRakNetLoopMs": 1,
+    "DFIntWaitOnRecvFromLoopEndedMS": 100,
+    "DFIntWaitOnUpdateNetworkLoopEndedMS": 100,
+    "DFIntRaknetBandwidthInfluxHundredthsPercentageV2": 10000,
+    "DFIntCodecMaxIncomingPackets": 100,
+    "DFIntCodecMaxOutgoingFrames": 10000,
+}
+
 JUMP_LIST_DEFAULT = {
     "FIntSimDefaultFluidForceEnabled": "0",
     "DFIntSolidFloorPercentForceApplication": "100",
@@ -2565,8 +2584,6 @@ class VRAReachApp:
         self.btn_react_state.pack(side="right", padx=(6, 0), ipady=6)
         self.btn_react_state.bind("<Button-1>", lambda e: self._apply_react_flags())
 
-
-
         self.preset_status = tk.Label(c3, text="Ready", bg=PANEL2, fg=DIM,
                                       font=self.font_small, anchor="w")
         self.preset_status.pack(fill="x", pady=(4, 0))
@@ -2649,7 +2666,6 @@ class VRAReachApp:
             self._react_flags_enabled = False
             self._sync_preset_labels()
             self.preset_status.config(text="Failed React Flags - is Roblox running?", fg=DANGER)
-
 
     def _fflags_load_json(self):
         try:
@@ -2807,7 +2823,7 @@ class VRAReachApp:
             width=120, height=30, bg="#222226", fg=DIM, canvas_bg=PANEL2
         ).pack(side="right")
 
-        c_ping = self._card(container, title="PING OPTIMIZER (SOON)")
+        c_ping = self._card(container, title="PING OPTIMIZER")
 
         row_wifi = tk.Frame(c_ping, bg=PANEL2)
         row_wifi.pack(fill="x", pady=(0, 6))
@@ -2840,7 +2856,7 @@ class VRAReachApp:
         row_pflags = tk.Frame(c_ping, bg=PANEL2)
         row_pflags.pack(fill="x", pady=(0, 4))
         SimpleButton(
-            row_pflags, text="Ping Flags (Soon)", command=self._toggle_ping_flags_soon,
+            row_pflags, text="Ping Flags", command=self._toggle_ping_flags_soon,
             width=210, height=32, canvas_bg=PANEL2
         ).pack(side="left", fill="x", expand=True)
         self.btn_ping_flags_state = tk.Label(
@@ -2852,7 +2868,7 @@ class VRAReachApp:
         self.btn_ping_flags_state.bind("<Button-1>", lambda e: self._toggle_ping_flags_soon())
 
         self.network_status = tk.Label(
-            c_ping, text="Coming Soon...", bg=PANEL2, fg=DIM,
+            c_ping, text="Ready", bg=PANEL2, fg=DIM,
             font=self.font_small, anchor="w"
         )
         self.network_status.pack(fill="x", pady=(4, 0))
@@ -2879,13 +2895,21 @@ class VRAReachApp:
             self.network_status.config(text="Ping Ethernet: OFF (Coming Soon...)", fg=DIM)
 
     def _toggle_ping_flags_soon(self):
-        self._ping_flags_enabled = not self._ping_flags_enabled
         if self._ping_flags_enabled:
-            self.btn_ping_flags_state.config(text="ON", fg=SUCCESS)
-            self.network_status.config(text="Ping Flags: ON (Coming Soon...)", fg=SUCCESS)
-        else:
+            self._ping_flags_enabled = False
             self.btn_ping_flags_state.config(text="OFF", fg=DANGER)
-            self.network_status.config(text="Ping Flags: OFF (Coming Soon...)", fg=DIM)
+            self.network_status.config(text="you need to restart roblox", fg=DANGER)
+            return
+
+        ok = apply_fflags_custom(PING_FLAGS)
+        if ok:
+            self._ping_flags_enabled = True
+            self.btn_ping_flags_state.config(text="ON", fg=SUCCESS)
+            self.network_status.config(text="Ping Flags: ON", fg=SUCCESS)
+        else:
+            self._ping_flags_enabled = False
+            self.btn_ping_flags_state.config(text="OFF", fg=DANGER)
+            self.network_status.config(text="Failed Ping Flags - is Roblox running?", fg=DANGER)
 
     def _build_settings_tab(self):
         container = self._make_scrollable_tab(self.settings_frame)
